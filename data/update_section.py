@@ -1,12 +1,12 @@
-"""Refresh one section only (default: Art & Stationery) and merge it into the current page.
+"""Refresh one section only (default: Video Games) and merge it into the current page.
 Usage: python3 data/update_section.py ["Section name"]"""
 import json, re, sys, time
 from datetime import datetime
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
 import fetch_deals as f
 
-SECTION = sys.argv[1] if len(sys.argv) > 1 else "Art & Stationery"
-QUERIES = {"Art & Stationery": "art_queries", "Books & Media": "media_queries", "Outdoors": "outdoor_queries",
+SECTION = sys.argv[1] if len(sys.argv) > 1 else "Video Games"
+QUERIES = {"Video Games": "slickdeals_queries", "Books & Media": "media_queries", "Outdoors": "outdoor_queries",
            "Self Care": "beauty_queries", "Home & Goods": "home_queries", "Apparel": "apparel_queries", "Produce & Groceries": "produce_queries"}[SECTION]
 C = f.CONFIG
 raw = []

@@ -89,7 +89,13 @@ def fetch_slickdeals(query=None, frontpage=False):
     return out
 
 
+# when Reddit refuses requests, stop waiting on it after this long in total (all subreddits together)
+REDDIT_WAIT_LIMIT = 150
+reddit_waited = 0
+
+
 def fetch_reddit(sub):
+    global reddit_waited
     url = "https://www.reddit.com/r/%s/new/.rss" % sub
     data = None
     for attempt in range(4):
@@ -97,7 +103,11 @@ def fetch_reddit(sub):
             data = get(url)
             break
         except Exception:
-            time.sleep(20 * (attempt + 1))
+            pause = 20 * (attempt + 1)
+            if attempt == 3 or reddit_waited + pause > REDDIT_WAIT_LIMIT:
+                break
+            time.sleep(pause)
+            reddit_waited += pause
     if not data:
         raise RuntimeError("rate limited")
     root = ET.fromstring(data)
@@ -452,7 +462,7 @@ AUDIO_RE = re.compile(r"headphones?|headsets?|earbuds?|earphones?|ear ?buds|\bin
 APPLE_RE = re.compile(r"\b(apple|airpods|beats)\b", re.I)
 
 
-SWITCH2_RE = re.compile(r"switch 2|\bns ?w?2\b", re.I)
+SWITCH2_RE = re.compile(r"switch ?[™®]? ?2|\bns ?w?2\b", re.I)
 KEYCARD_RE = re.compile(r"game[- ]?key[- ]?card|\bkey[- ]?card\b", re.I)
 
 
@@ -526,10 +536,10 @@ def is_food(title):
 
 SECTION_OF = {}
 for _sec, _cats in {
-        "Toys & Games": ["Pokémon TCG", "Consoles", "Games", "Controllers & Accessories", "Amiibo", "LEGO", "Toys"],
+        "Toys & Games": ["Pokémon TCG", "LEGO", "Toys"],
+        "Video Games": ["Games", "Consoles", "Controllers & Accessories", "Amiibo"],
         "Electronics": ["Electronics"],
         "Books & Media": ["Books", "Manga & Anime", "Movies & TV", "Music"],
-        "Art & Stationery": ["Art Supplies", "Notebooks & Planners", "Pens & Writing"],
         "Apparel": ["Shoes & Boots", "Clothing", "Jackets & Outerwear", "Hats & Accessories"],
         "Outdoors": ["Camping & Hiking", "Bikes, Water & Snow", "Fishing", "Outdoor Gear"],
         "Self Care": ["Makeup", "Skincare", "Personal Care", "Fragrance", "Hair Tools"],
@@ -606,8 +616,29 @@ WEARABLE_RE = re.compile(r"\b(socks?|shoes|sneakers|boots|slides|sandals|shirts?
                          r"skirts?|apparel|clothing|underwear)\b", re.I)
 
 
+# Video Games is Switch and Switch 2 only; other systems get "Other Game Systems", which main() leaves out
+GAME_CATS = {"Consoles", "Games", "Controllers & Accessories", "Amiibo"}
+SWITCH_RE = re.compile(r"nintendo switch|\bswitch ?[™®]? ?(2|oled|lite)\b|[(\[/,|–-]\s*switch\b|\bswitch\s*[)\]/]|"
+                       r"\bfor (the )?switch\b|\bswitch (pro controller|console|games?|edition|version)\b|"
+                       r"\bnsw2?\b|\bns2\b|joy-?con|microsd express", re.I)
+NINTENDO_RE = re.compile(r"\bnintendo\b(?! (3ds|2ds|ds|wii|64|entertainment system))|amiibo", re.I)
+OTHER_SYSTEM_RE = re.compile(r"\b(ps[345]|playstation|dualsense|dualshock|xbox|steam deck|steamos|rog ally|legion go|"
+                             r"(meta|oculus) quest|quest [23]s?|3ds|2ds|wii|gamepad|game controller|(arcade|fight) ?stick)\b", re.I)
+# recognized so they don't land in another section, but not shown
+LEFT_OUT_CATS = {"Phone & Data Plans", "Other Game Systems", "Art Supplies", "Notebooks & Planners", "Pens & Writing"}
+
+
 def detect_category(title):
+    is_switch = bool(SWITCH_RE.search(title))
     for name, pat in CATEGORY_RULES:
+        # "LEGO Star Wars (Nintendo Switch)" and "Pokémon Legends (Switch 2) Bundle" are video games
+        if is_switch and name in ("Pokémon TCG", "LEGO") and \
+                any(re.search(p, title, re.I) for n, p in CATEGORY_RULES if n in GAME_CATS):
+            continue
+        if name in GAME_CATS and not is_switch and not NINTENDO_RE.search(title):
+            if re.search(pat, title, re.I) and OTHER_SYSTEM_RE.search(title):
+                return "Other Game Systems"
+            continue
         if name in ART_CATS and WEARABLE_RE.search(title):
             continue
         if name == "Produce":
@@ -617,6 +648,10 @@ def detect_category(title):
             continue
         if re.search(pat, title, re.I):
             return name
+    # "Hades II (PS5, Switch)", or just the system: "Nintendo Switch 2 $449"
+    if re.search(r"nintendo switch|[(\[/,]\s*switch\b[^)\]]*[)\]]", title, re.I):
+        bare = re.match(r"\W*(\$[\d.,]+\W*)?nintendo switch[™®]?( 2| oled| lite)?\s*($|[-–,|@$(]|w/|at |for \$)", title, re.I)
+        return "Consoles" if bare else "Games"
     if is_food(title):
         return "Groceries"   # packaged food and drink, checked after everything else
     return None
@@ -1038,7 +1073,7 @@ def pick_super_deals(pool, cache, today, excl):
         price, lst, pct = parse_prices(d)
         if detect_store(d) == "eBay" and not ebay_seller(d):
             continue
-        if detect_category(d["title"]) == "Phone & Data Plans":
+        if detect_category(d["title"]) in LEFT_OUT_CATS:
             continue
         cands.append(dict(d, price=price, list_price=lst, pct_off=pct, age_days=age,
                           store=detect_store(d), category=detect_category(d["title"]) or "Anything",
@@ -1251,7 +1286,7 @@ def main():
                     "ok": sd_ok > 0})
     extra = [q for q in CONFIG.get("apparel_queries", []) + CONFIG.get("toy_queries", [])
              + CONFIG.get("beauty_queries", []) + CONFIG.get("home_queries", []) + CONFIG.get("outdoor_queries", [])
-             + CONFIG.get("media_queries", []) + CONFIG.get("art_queries", []) + CONFIG.get("produce_queries", [])
+             + CONFIG.get("media_queries", []) + CONFIG.get("produce_queries", [])
              + CONFIG.get("store_queries", [])
              if q not in CONFIG["slickdeals_queries"] and q not in CONFIG.get("super_deal_queries", [])]
     if BF_SEASON:
@@ -1260,7 +1295,7 @@ def main():
     got, ex_ok = search_all(extra + CONFIG.get("super_deal_queries", []))
     raw += got
     if extra:
-        sources.append({"name": "Store, apparel, media, art, outdoor, self care & home searches (%d/%d)"
+        sources.append({"name": "Store, apparel, media, outdoor, self care & home searches (%d/%d)"
                         % (min(ex_ok, len(extra)), len(extra)), "ok": ex_ok > 0})
     print("Searches: %d in %.0fs" % (len(CONFIG["slickdeals_queries"]) + len(extra)
                                      + len(CONFIG.get("super_deal_queries", [])), time.time() - t0))
@@ -1313,14 +1348,12 @@ def main():
         if hit or TICKET_RE.search(d["title"]):
             continue
         cat = detect_category(d["title"]) or d.get("default_category")
-        if cat == "Phone & Data Plans":
+        if cat in LEFT_OUT_CATS:
             continue
         if not cat and detect_store(d) in CONFIG.get("self_care_stores", []):
             cat = "Personal Care"
         if not cat and detect_store(d) in CONFIG.get("home_stores", []):
             cat = "Home & Goods"
-        if not cat and detect_store(d) in CONFIG.get("art_stores", []):
-            cat = "Art Supplies"
         if not cat and d["frontpage"] and d["thumbs"] >= CONFIG.get("home_min_votes", 15):
             cat = "Home & Goods"
         if not cat:

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Schibsted+Grotesk:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
 /* Layout: a scanning board. Header, super deals, watchlist, sticky section tabs, then one block per section
-   (Toys & Games, Electronics, Books & Media, Art & Stationery, Apparel, Outdoors, Self Care, Home & Goods, Produce & Groceries) of price-tag cards ranked by deal score. */
+   (Toys & Games, Video Games, Electronics, Books & Media, Apparel, Outdoors, Self Care, Home & Goods, Produce & Groceries) of price-tag cards ranked by deal score. */
 :root {
   --bg: #eef0f4;
   --surface: #ffffff;
@@ -94,7 +94,7 @@ form.add input { background: var(--surface-2); border: 1px solid var(--line); bo
 
 /* filters */
 .filters { display: grid; gap: 10px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding-block: 8px 10px; margin-bottom: -12px; border-bottom: 1px solid var(--line); }
-/* sections: the big buckets (Toys & Games, Electronics, Books & Media, Art & Stationery, Apparel, Outdoors, Self Care, Home & Goods, Produce & Groceries); chips below narrow within one */
+/* sections: the big buckets (Toys & Games, Video Games, Electronics, Books & Media, Apparel, Outdoors, Self Care, Home & Goods, Produce & Groceries); chips below narrow within one */
 .secs { display: flex; gap: 4px 22px; overflow-x: auto; scrollbar-width: none; }
 .secs::-webkit-scrollbar { display: none; }
 .sec { flex: none; border: 0; background: none; padding: 6px 0 9px; margin-bottom: -1px; border-bottom: 3px solid transparent; cursor: pointer; font-family: var(--f-section); font-stretch: var(--section-stretch); font-weight: 700; font-size: 16px; letter-spacing: -0.005em; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
@@ -380,10 +380,10 @@ const DATA = /*__DEALS_JSON__*/null;
   const ICONS = {   // flat white shapes; ".h" cut-outs are painted a shade darker than the tile
     "Black Friday": '<path d="M2.6 3.9v6.3a2 2 0 0 0 .6 1.4l9.2 9.2a2 2 0 0 0 2.8 0l6.3-6.3a2 2 0 0 0 0-2.8L12.3 2.5a2 2 0 0 0-1.4-.6H4.6a2 2 0 0 0-2 2z"/><circle class="h" cx="7.6" cy="6.9" r="1.9"/><path class="h" d="m10.4 14.6 4.2-4.2 1.2 1.2-4.2 4.2z"/>',
     "All": '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
-    "Toys & Games": '<path d="M17.3 5H6.7a4 4 0 0 0-3.96 3.43L2 14.5a3 3 0 0 0 5.2 2.1L9 15h6l1.8 1.6a3 3 0 0 0 5.2-2.1l-.74-6.07A4 4 0 0 0 17.3 5z"/><path class="h" d="M7.2 8.6h1.6v1.8h1.8v1.6H8.8v1.8H7.2V12H5.4v-1.6h1.8z"/><circle class="h" cx="15.2" cy="12.2" r="1.3"/><circle class="h" cx="17.8" cy="9.8" r="1.3"/>',
+    "Toys & Games": '<circle cx="5.6" cy="5.6" r="3.6"/><circle cx="18.4" cy="5.6" r="3.6"/><circle cx="12" cy="12.4" r="9.4"/><circle class="h" cx="8.4" cy="10.4" r="1.35"/><circle class="h" cx="15.6" cy="10.4" r="1.35"/><ellipse class="h" cx="12" cy="15.6" rx="3.9" ry="3.1"/><ellipse cx="12" cy="14.5" rx="1.5" ry="1"/>',
+    "Video Games": '<path d="M17.3 5H6.7a4 4 0 0 0-3.96 3.43L2 14.5a3 3 0 0 0 5.2 2.1L9 15h6l1.8 1.6a3 3 0 0 0 5.2-2.1l-.74-6.07A4 4 0 0 0 17.3 5z"/><path class="h" d="M7.2 8.6h1.6v1.8h1.8v1.6H8.8v1.8H7.2V12H5.4v-1.6h1.8z"/><circle class="h" cx="15.2" cy="12.2" r="1.3"/><circle class="h" cx="17.8" cy="9.8" r="1.3"/>',
     "Electronics": '<rect x="1.4" y="2.6" width="16.4" height="12" rx="1.9"/><path d="M.4 16.2h17v1.1a1.8 1.8 0 0 1-1.8 1.8H2.2a1.8 1.8 0 0 1-1.8-1.8z"/><rect class="h" x="15.6" y="9.4" width="8.2" height="13.4" rx="2.2"/><rect x="16.6" y="10.4" width="6.2" height="11.4" rx="1.5"/>',
     "Books & Media": '<path d="M2 4.2c2.8-.5 6.6-.3 9 1.6v15.3c-2.4-1.6-6.2-1.8-9-1.3z"/><path d="M22 4.2c-2.8-.5-6.6-.3-9 1.6v15.3c2.4-1.6 6.2-1.8 9-1.3z"/>',
-    "Art & Stationery": '<path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/><circle class="h" cx="13.5" cy="6.6" r="1.6"/><circle class="h" cx="17.6" cy="10.4" r="1.6"/><circle class="h" cx="8.4" cy="7.5" r="1.6"/><circle class="h" cx="6.6" cy="12.6" r="1.6"/>',
     "Apparel": '<path d="M20.4 6.6 16 4a4 4 0 0 1-8 0L3.6 6.6a1 1 0 0 0-.5 1.2l1.2 3.4a1 1 0 0 0 1.2.6L7 11.3V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8.7l1.5.5a1 1 0 0 0 1.2-.6l1.2-3.4a1 1 0 0 0-.5-1.2z"/>',
     "Outdoors": '<circle cx="18" cy="5.5" r="2.4"/><path d="M8.5 7.5 13 14.5l2.6-3 6.4 9.5H2z"/>',
     "Self Care": '<rect x="10.8" y="1.5" width="2.4" height="3.5" rx=".6"/><rect x="8.8" y="1.5" width="4" height="1.8" rx=".6"/><rect x="9.2" y="4.6" width="5.6" height="3.4" rx=".8"/><rect x="6" y="7.6" width="12" height="14.4" rx="2.4"/><rect class="h" x="9" y="12.6" width="6" height="4" rx="1"/>',
@@ -392,14 +392,14 @@ const DATA = /*__DEALS_JSON__*/null;
   };
   // one color per section, used for its icon tile, active tab and heading rule
   const COLORS = { "All": "#334155", "Black Friday": "#18181b", "Toys & Games": "#2563eb", "Electronics": "#7c3aed", "Books & Media": "#d97706",
-    "Art & Stationery": "#0891b2", "Apparel": "#dc2626", "Outdoors": "#16a34a", "Self Care": "#db2777", "Home & Goods": "#0d9488", "Produce & Groceries": "#65a30d" };
+    "Video Games": "#0891b2", "Apparel": "#dc2626", "Outdoors": "#16a34a", "Self Care": "#db2777", "Home & Goods": "#0d9488", "Produce & Groceries": "#65a30d" };
   const tint = (name) => `--c:${COLORS[name] || "#334155"}`;
   const icon = (name) => `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[name] || ""}</svg>`;
   const SECTIONS = [
-    { name: "Toys & Games", cats: ["Pokémon TCG", "Consoles", "Games", "Controllers & Accessories", "Amiibo", "LEGO", "Toys"] },
+    { name: "Toys & Games", cats: ["Pokémon TCG", "LEGO", "Toys"] },
+    { name: "Video Games", cats: ["Games", "Consoles", "Controllers & Accessories", "Amiibo"] },
     { name: "Electronics", cats: ["Electronics"] },
     { name: "Books & Media", cats: ["Books", "Manga & Anime", "Movies & TV", "Music"] },
-    { name: "Art & Stationery", cats: ["Art Supplies", "Notebooks & Planners", "Pens & Writing"] },
     { name: "Apparel", cats: ["Shoes & Boots", "Clothing", "Jackets & Outerwear", "Hats & Accessories"] },
     { name: "Outdoors", cats: ["Camping & Hiking", "Bikes, Water & Snow", "Fishing", "Outdoor Gear"] },
     { name: "Self Care", cats: ["Makeup", "Skincare", "Personal Care", "Fragrance", "Hair Tools"] },
